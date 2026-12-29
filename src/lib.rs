@@ -5,4 +5,5 @@ pub mod classify;
 pub mod evidence;
 pub mod hash;
 pub mod measure;
+pub mod nested;
 pub mod redact;
