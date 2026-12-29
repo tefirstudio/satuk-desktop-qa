@@ -1,0 +1,108 @@
+use satukqa::classify::{SessionKind, classify_pid};
+use satukqa::nested::{self, NestedServer};
+use std::fs;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::Duration;
+
+fn kill_and_reap(child: &mut std::process::Child) {
+    if let Some(parsed) = rustix_process_id(child.id()) {
+        let _ = rustix::process::kill_process(parsed, rustix::process::Signal::KILL);
+    }
+    let _ = child.wait();
+}
+
+fn rustix_process_id(pid: u32) -> Option<rustix::process::Pid> {
+    rustix::process::Pid::from_raw(pid as i32)
+}
+
+fn wait_briefly() {
+    thread::sleep(Duration::from_millis(200));
+}
+
+fn hold_harness_lock() -> satukqa::nested::HarnessLock {
+    satukqa::nested::HarnessLock::acquire(
+        &std::env::temp_dir().join("satuk-qa-nested-tests.lock"),
+        Duration::from_secs(120),
+    )
+    .expect("the harness lock must be free within the timeout")
+}
+
+#[test]
+fn wayland_environment_classifies_as_wayland() {
+    let mut child = Command::new("sleep")
+        .arg("10")
+        .env("WAYLAND_DISPLAY", "wayland-0")
+        .spawn()
+        .expect("spawn sleep");
+    let result = classify_pid(child.id() as i32);
+    kill_and_reap(&mut child);
+    assert_eq!(result.kind, SessionKind::Wayland, "{:?}", result.reasons);
+}
+
+#[test]
+fn absent_display_variables_classify_as_unknown() {
+    let mut child = Command::new("sleep")
+        .arg("10")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .spawn()
+        .expect("spawn sleep");
+    let result = classify_pid(child.id() as i32);
+    kill_and_reap(&mut child);
+    assert_eq!(result.kind, SessionKind::Unknown, "{:?}", result.reasons);
+}
+
+#[test]
+fn x11_client_on_nested_xvfb_classifies_as_x11() {
+    if !nested::xvfb_available() {
+        return;
+    }
+    let _lock = hold_harness_lock();
+    let server = NestedServer::start(640, 480).expect("start Xvfb");
+    let mut child = Command::new("sleep")
+        .arg("10")
+        .env("DISPLAY", server.display_string())
+        .spawn()
+        .expect("spawn client");
+    let result = classify_pid(child.id() as i32);
+    kill_and_reap(&mut child);
+    server.stop().expect("stop server");
+    assert_eq!(result.kind, SessionKind::X11, "{:?}", result.reasons);
+}
+
+#[test]
+fn xwayland_client_is_rejected_as_native_x11() {
+    if !nested::xvfb_available() {
+        return;
+    }
+    let _lock = hold_harness_lock();
+    let source = ["/usr/bin/yes", "/bin/yes"]
+        .iter()
+        .map(PathBuf::from)
+        .find(|path| path.exists())
+        .expect("yes binary exists");
+    let dir = std::env::temp_dir().join(format!("satuk-qa-fakewayland-{}", std::process::id()));
+    fs::create_dir_all(&dir).expect("create temp dir");
+    let fake = dir.join("Xwayland");
+    fs::copy(&source, &fake).expect("copy yes as Xwayland");
+    let mut fake_server = Command::new(&fake)
+        .arg(":380")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn fake Xwayland");
+    wait_briefly();
+    let mut child = Command::new("sleep")
+        .arg("10")
+        .env("DISPLAY", ":380")
+        .spawn()
+        .expect("spawn client");
+    let result = classify_pid(child.id() as i32);
+    kill_and_reap(&mut child);
+    kill_and_reap(&mut fake_server);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(result.kind, SessionKind::Xwayland, "{:?}", result.reasons);
+    assert!(result.reasons[0].contains("Xwayland"));
+}

@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
 const MAX_ANCESTORS: usize = 32;
 const X_SERVER_NAMES: &[&str] = &["X", "Xorg", "Xvfb", "Xwayland"];
@@ -123,8 +125,16 @@ pub fn decide(
 }
 
 pub fn read_environ(pid: i32) -> Option<BTreeMap<String, String>> {
-    let text = fs::read_to_string(format!("/proc/{pid}/environ")).ok()?;
-    Some(parse_environ(&text))
+    let mut attempts = 0;
+    loop {
+        let text = fs::read_to_string(format!("/proc/{pid}/environ")).ok()?;
+        let map = parse_environ(&text);
+        if !map.is_empty() || attempts >= 5 {
+            return Some(map);
+        }
+        attempts += 1;
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 pub fn parse_environ(text: &str) -> BTreeMap<String, String> {
