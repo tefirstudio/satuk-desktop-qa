@@ -3,6 +3,7 @@ use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
 use std::io;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -134,7 +135,7 @@ impl NestedServer {
         let started = Instant::now();
         let socket = self.socket_path();
         loop {
-            if socket.exists() {
+            if socket.exists() && accepts_connections(&socket) {
                 self.socket_created = true;
                 return Ok(());
             }
@@ -282,10 +283,48 @@ pub fn find_free_display() -> Option<u32> {
     (FIRST_DISPLAY..=LAST_DISPLAY).find(|display| display_is_free(*display))
 }
 
+fn accepts_connections(socket: &Path) -> bool {
+    UnixStream::connect(socket).is_ok()
+}
+
 fn display_is_free(display: u32) -> bool {
     let socket = Path::new(SOCKET_DIR).join(format!("X{display}"));
     let lock = Path::new(LOCK_DIR).join(format!(".X{display}-lock"));
     !socket.exists() && !lock.exists()
+}
+
+pub struct HarnessLock {
+    file: fs::File,
+}
+
+impl HarnessLock {
+    pub fn acquire(path: &Path, timeout: Duration) -> Option<HarnessLock> {
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .read(true)
+            .open(path)
+            .ok()?;
+        let deadline = Instant::now() + timeout;
+        loop {
+            match rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
+                Ok(()) => return Some(HarnessLock { file }),
+                Err(_) => {
+                    if Instant::now() >= deadline {
+                        return None;
+                    }
+                    thread::sleep(POLL_INTERVAL);
+                }
+            }
+        }
+    }
+}
+
+impl Drop for HarnessLock {
+    fn drop(&mut self) {
+        let _ = rustix::fs::flock(&self.file, rustix::fs::FlockOperation::Unlock);
+    }
 }
 
 pub fn xvfb_available() -> bool {
