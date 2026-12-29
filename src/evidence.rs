@@ -287,7 +287,7 @@ fn read_cpu_model() -> String {
         .and_then(|text| {
             text.lines().find_map(|line| {
                 line.strip_prefix("model name")
-                    .and_then(|rest| rest.strip_prefix(':'))
+                    .and_then(|rest| rest.trim_start().strip_prefix(':'))
                     .map(|value| value.trim().to_string())
             })
         })
@@ -440,6 +440,19 @@ mod tests {
         assert_eq!(environment.graphics, GraphicsMode::Software);
         assert!(environment.refresh_rate_hz.is_none());
         assert!(environment.renderer.is_none());
+    }
+
+    #[test]
+    fn cpu_model_parser_tolerates_tab_before_colon() {
+        let parsed = read_optional_text("/proc/cpuinfo");
+        assert!(parsed.is_some());
+        let line = "model name\t: Intel(R) Test CPU @ 2.70GHz";
+        let value = line
+            .strip_prefix("model name")
+            .and_then(|rest| rest.trim_start().strip_prefix(':'))
+            .map(|value| value.trim().to_string())
+            .expect("parse model name");
+        assert_eq!(value, "Intel(R) Test CPU @ 2.70GHz");
     }
 
     #[test]
