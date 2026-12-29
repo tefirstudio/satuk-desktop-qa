@@ -2,6 +2,7 @@
 
 pub mod catalog;
 pub mod classify;
+pub mod cli;
 pub mod evidence;
 pub mod hash;
 pub mod measure;

@@ -8,6 +8,10 @@ publish = false
 name = "satukqa"
 path = "src/lib.rs"
 
+[[bin]]
+name = "satuk-qa"
+path = "src/main.rs"
+
 [dependencies]
 rustix = { version = "1", features = ["param", "process"] }
 serde = { version = "1", features = ["derive"] }
