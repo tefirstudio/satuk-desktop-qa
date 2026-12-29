@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
 pub mod classify;
+pub mod evidence;
 pub mod hash;
 pub mod redact;
