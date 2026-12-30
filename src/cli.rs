@@ -31,6 +31,7 @@ where
     let rest = &arguments[1..];
     match command.as_str() {
         "run" => command_run(rest, &catalog),
+        "scenario" => command_scenario(rest, &catalog),
         "measure" => command_measure(rest, &catalog),
         "classify" => command_classify(rest, &catalog),
         "verify" => command_verify(rest, &catalog),
@@ -529,6 +530,114 @@ fn write_checksums(out_dir: &Path) -> Result<(), String> {
     fs::write(out_dir.join("SHA256SUMS"), lines.join("\n") + "\n")
         .map_err(|error| format!("cannot write SHA256SUMS: {error}"))?;
     Ok(())
+}
+
+pub struct ScenarioInvocation {
+    pub scenario: String,
+    pub out: PathBuf,
+    pub resolution: (u32, u32),
+    pub timeout_s: u64,
+    pub client_seconds: u64,
+}
+
+pub fn parse_scenario_options(
+    arguments: &[String],
+    catalog: &Catalog,
+) -> Result<ScenarioInvocation, String> {
+    let Some(scenario) = arguments.first() else {
+        return Err(catalog.message("usage.scenario", &[]));
+    };
+    let valid_scenario = matches!(scenario.as_str(), "demo-x11" | "demo-wayland");
+    if !valid_scenario {
+        return Err(catalog.message("scenario.unknown", &[("id", scenario)]));
+    }
+    let mut out: Option<PathBuf> = None;
+    let mut resolution: Option<(u32, u32)> = None;
+    let mut timeout_s: u64 = 90;
+    let mut client_seconds: u64 = 20;
+    let mut index = 1;
+    while index < arguments.len() {
+        let argument = arguments[index].as_str();
+        let value = match argument {
+            "--out" | "--resolution" | "--timeout-s" | "--seconds" => {
+                index += 1;
+                let Some(value) = arguments.get(index) else {
+                    return Err(catalog.missing_argument(argument));
+                };
+                value.as_str()
+            }
+            other => {
+                return Err(catalog.unknown_command(other));
+            }
+        };
+        match argument {
+            "--out" => out = Some(PathBuf::from(value)),
+            "--resolution" => resolution = Some(parse_resolution(value, catalog)?),
+            "--timeout-s" => {
+                timeout_s = value
+                    .parse()
+                    .map_err(|_| format!("invalid timeout: {value}"))?;
+                if timeout_s == 0 || timeout_s > 86_400 {
+                    return Err(format!("invalid timeout: {value}"));
+                }
+            }
+            "--seconds" => {
+                client_seconds = value
+                    .parse()
+                    .map_err(|_| format!("invalid seconds: {value}"))?;
+                if client_seconds == 0 || client_seconds > 600 {
+                    return Err(format!("invalid seconds: {value}"));
+                }
+            }
+            _ => unreachable!("flags are matched above"),
+        }
+        index += 1;
+    }
+    let Some(out) = out else {
+        return Err(catalog.missing_argument("--out"));
+    };
+    Ok(ScenarioInvocation {
+        scenario: scenario.clone(),
+        out,
+        resolution: resolution.unwrap_or((1366, 768)),
+        timeout_s,
+        client_seconds,
+    })
+}
+
+fn command_scenario(rest: &[String], catalog: &Catalog) -> i32 {
+    let invocation = match parse_scenario_options(rest, catalog) {
+        Ok(invocation) => invocation,
+        Err(message) => {
+            eprintln!("{}", catalog.error_prefix(&message));
+            return 2;
+        }
+    };
+    let options = crate::demo::scenario::ScenarioOptions {
+        out: invocation.out.clone(),
+        resolution: invocation.resolution,
+        timeout: Duration::from_secs(invocation.timeout_s),
+        client_seconds: invocation.client_seconds,
+    };
+    let outcome = match invocation.scenario.as_str() {
+        "demo-x11" => crate::demo::scenario::run_demo_x11(&options),
+        "demo-wayland" => crate::demo::scenario::run_demo_wayland(&options),
+        _ => unreachable!("parse_scenario_options rejects unknown scenario ids"),
+    };
+    match outcome {
+        Ok(summary) => {
+            println!("{}", catalog.run_finished(summary.passed, summary.total));
+            println!(
+                "{}",
+                catalog.evidence_written(&summary.evidence_path.to_string_lossy())
+            );
+            summary.exit_code
+        }
+        Err(message) => {
+            eprintln!("{}", catalog.error_prefix(&message));
+            1
+        }
+    }
 }
 
 fn command_measure(rest: &[String], catalog: &Catalog) -> i32 {

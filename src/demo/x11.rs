@@ -125,7 +125,7 @@ fn event_loop(
     connection.flush()?;
     log.map(window_id as u64).ok();
 
-    let mapping = read_keyboard_mapping(&connection)?;
+    let mapping = super::inject::keyboard_mapping(&connection)?;
     let timer = options
         .seconds
         .map(|seconds| spawn_timer(Arc::clone(&connection), window_id, atoms.quit, seconds));
@@ -205,9 +205,7 @@ fn event_loop(
     log.exit(0).ok();
     let _ = connection.destroy_window(window_id);
     connection.flush().ok();
-    if let Some(timer) = timer {
-        let _ = timer.join();
-    }
+    drop(timer);
     Ok(0)
 }
 
@@ -349,22 +347,6 @@ fn set_window_properties(
         &hints,
     )?;
     Ok(())
-}
-
-fn read_keyboard_mapping(connection: &RustConnection) -> Result<KeyboardMapping, ReplyError> {
-    let setup = connection.setup();
-    let first = setup.min_keycode;
-    let count = setup
-        .max_keycode
-        .saturating_sub(setup.min_keycode)
-        .saturating_add(1);
-    let cookie = connection.get_keyboard_mapping(first, count)?;
-    let reply = cookie.reply()?;
-    Ok(KeyboardMapping::from_mapping(
-        first as u32,
-        reply.keysyms_per_keycode as u32,
-        reply.keysyms,
-    ))
 }
 
 fn keysym_name_for(mapping: &KeyboardMapping, event: &KeyPressEvent) -> String {

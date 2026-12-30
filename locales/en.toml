@@ -2,6 +2,9 @@
 demo = "Usage: satuk-demo <x11|wayland> [--title <text>] [--size <WxH>] [--dialog] [--parent <pid>] [--bright] [--color <name>] [--seconds <n>] [--log <path>]"
 scenario = "Usage: satuk-qa scenario <demo-x11|demo-wayland> --out <dir> [--resolution <WxH>] [--timeout-s <n>] [--seconds <n>]"
 
+[scenario]
+unknown = "Unknown scenario: {id}"
+
 [demo]
 missing_backend = "No backend was given; expected x11 or wayland"
 unknown_backend = "Unknown backend: {backend}"

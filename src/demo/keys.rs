@@ -37,12 +37,12 @@ const NAMED_KEYS: &[(u32, &str, Option<char>)] = &[
     (ALT_R, "Alt_R", None),
     (SUPER_L, "Super_L", None),
     (SUPER_R, "Super_R", None),
-    (GBREVE, "Gbreve", Some('\u{011e}')),
-    (GBREVE_LOWER, "gbreve", Some('\u{011f}')),
-    (IABOVEDOT, "Iabovedot", Some('\u{0130}')),
-    (IDOTLESS, "idotless", Some('\u{0131}')),
-    (SCEDILLA, "Scedilla", Some('\u{015e}')),
-    (SCEDILLA_LOWER, "scedilla", Some('\u{015f}')),
+    (GBREVE, "Ğ", Some('\u{011e}')),
+    (GBREVE_LOWER, "ğ", Some('\u{011f}')),
+    (IABOVEDOT, "İ", Some('\u{0130}')),
+    (IDOTLESS, "ı", Some('\u{0131}')),
+    (SCEDILLA, "Ş", Some('\u{015e}')),
+    (SCEDILLA_LOWER, "ş", Some('\u{015f}')),
     (0x0020, "space", Some(' ')),
     (0x0021, "exclam", Some('!')),
     (0x0022, "quotedbl", Some('"')),
@@ -98,8 +98,15 @@ pub fn keysym_for_name(name: &str) -> Option<u32> {
         if (0x20..=0x7e).contains(&codepoint) || (0xa0..=0xff).contains(&codepoint) {
             return Some(codepoint);
         }
+        if let Some(unicode) = char::from_u32(codepoint) {
+            return Some(0x100_0000 + unicode as u32);
+        }
     }
     None
+}
+
+pub fn unicode_keysym(character: char) -> u32 {
+    0x100_0000 + character as u32
 }
 
 pub fn keysym_for_char(character: char) -> Option<u32> {
@@ -221,9 +228,12 @@ mod tests {
         assert_eq!(keysym_for_char('İ'), Some(IABOVEDOT));
         assert_eq!(keysym_for_char('ş'), Some(SCEDILLA_LOWER));
         assert_eq!(keysym_for_char('Ş'), Some(SCEDILLA));
-        assert_eq!(name_for_keysym(GBREVE_LOWER), "gbreve");
-        assert_eq!(name_for_keysym(IABOVEDOT), "Iabovedot");
-        assert_eq!(name_for_keysym(SCEDILLA_LOWER), "scedilla");
+        assert_eq!(name_for_keysym(GBREVE_LOWER), "ğ");
+        assert_eq!(name_for_keysym(IABOVEDOT), "İ");
+        assert_eq!(name_for_keysym(SCEDILLA_LOWER), "ş");
+        assert_eq!(name_for_keysym(0x100_0000 + 0x131), "ı");
+        assert_eq!(name_for_keysym(0x100_0000 + 0x11f), "ğ");
+        assert_eq!(name_for_keysym(0x100_0000 + 0x15f), "ş");
     }
 
     #[test]
@@ -236,6 +246,8 @@ mod tests {
         assert_eq!(keysym_for_name("Return"), Some(RETURN));
         assert_eq!(keysym_for_name("Shift_L"), Some(SHIFT_L));
         assert_eq!(keysym_for_name("plus"), Some(0x2b));
+        assert_eq!(keysym_for_name("ö"), Some(0xf6));
+        assert_eq!(keysym_for_name("ı"), Some(IDOTLESS));
     }
 
     #[test]

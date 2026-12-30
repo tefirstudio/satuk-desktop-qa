@@ -2,6 +2,9 @@
 demo = "Kullanım: satuk-demo <x11|wayland> [--title <metin>] [--size <WxH>] [--dialog] [--parent <pid>] [--bright] [--color <ad>] [--seconds <s>] [--log <yol>]"
 scenario = "Kullanım: satuk-qa scenario <demo-x11|demo-wayland> --out <dizin> [--resolution <WxH>] [--timeout-s <s>] [--seconds <s>]"
 
+[scenario]
+unknown = "Bilinmeyen senaryo: {id}"
+
 [demo]
 missing_backend = "Arka uç belirtilmedi; x11 ya da wayland bekleniyor"
 unknown_backend = "Bilinmeyen arka uç: {backend}"

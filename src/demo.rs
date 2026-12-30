@@ -6,6 +6,7 @@ pub mod events;
 pub mod inject;
 pub mod keys;
 pub mod options;
+pub mod scenario;
 
 pub use options::{Backend, Options};
 

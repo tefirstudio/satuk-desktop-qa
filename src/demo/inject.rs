@@ -2,7 +2,7 @@ use crate::demo::keys::{self, CONTROL_L, KeyboardMapping, SHIFT_L};
 use std::thread;
 use std::time::Duration;
 use x11rb::connection::Connection;
-use x11rb::errors::{ConnectError, ReplyError};
+use x11rb::errors::{ConnectError, ConnectionError, ReplyError};
 use x11rb::protocol::xproto::{
     ClientMessageData, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask, InputFocus,
 };
@@ -58,24 +58,32 @@ impl KeyResolver for KeyboardMapping {
 
 pub fn plan_text(plan: &mut InjectionPlan, text: &str, resolver: &impl KeyResolver) {
     for character in text.chars() {
-        let Some(keysym) = keys::keysym_for_char(character) else {
+        let Some(canonical) = keys::keysym_for_char(character) else {
             plan.unsupported.push(character);
             continue;
         };
-        match resolver.resolve(keysym) {
-            Some((_, true)) => {
+        let resolved = resolver.resolve(canonical).map(|_| canonical).or_else(|| {
+            let unicode = keys::unicode_keysym(character);
+            resolver.resolve(unicode).map(|_| unicode)
+        });
+        match resolved {
+            Some(keysym) if shift_column(keysym, resolver) => {
                 push(plan, true, SHIFT_L);
                 push(plan, true, keysym);
                 push(plan, false, keysym);
                 push(plan, false, SHIFT_L);
             }
-            Some((_, false)) => {
+            Some(keysym) => {
                 push(plan, true, keysym);
                 push(plan, false, keysym);
             }
             None => plan.unsupported.push(character),
         }
     }
+}
+
+fn shift_column(keysym: u32, resolver: &impl KeyResolver) -> bool {
+    resolver.resolve(keysym).is_some_and(|(_, shift)| shift)
 }
 
 pub fn plan_chord(
@@ -139,12 +147,36 @@ fn push(plan: &mut InjectionPlan, pressed: bool, keysym: u32) {
     });
 }
 
+pub fn push_event(plan: &mut InjectionPlan, pressed: bool, keysym: u32, pause: Duration) {
+    plan.events.push(PlannedEvent {
+        pressed,
+        keysym,
+        pause,
+    });
+}
+
 fn push_pause(plan: &mut InjectionPlan, pressed: bool, keysym: u32, pause: Duration) {
     plan.events.push(PlannedEvent {
         pressed,
         keysym,
         pause,
     });
+}
+
+pub fn keyboard_mapping(connection: &RustConnection) -> Result<KeyboardMapping, ReplyError> {
+    let setup = connection.setup();
+    let first = setup.min_keycode;
+    let count = setup
+        .max_keycode
+        .saturating_sub(setup.min_keycode)
+        .saturating_add(1);
+    let cookie = connection.get_keyboard_mapping(first, count)?;
+    let reply = cookie.reply()?;
+    Ok(KeyboardMapping::from_mapping(
+        first as u32,
+        reply.keysyms_per_keycode as u32,
+        reply.keysyms,
+    ))
 }
 
 pub struct Injector {
@@ -205,6 +237,19 @@ impl Injector {
         let cookie =
             xtest::fake_input(&self.connection, event_type, keycode, 0, self.root, 0, 0, 0)?;
         cookie.check()
+    }
+
+    pub fn intern_atom(&self, name: &str) -> Result<u32, ReplyError> {
+        let cookie = self.connection.intern_atom(false, name.as_bytes())?;
+        Ok(cookie.reply()?.atom)
+    }
+
+    pub fn keyboard_mapping(&self) -> Result<KeyboardMapping, ReplyError> {
+        keyboard_mapping(&self.connection)
+    }
+
+    pub fn flush(&self) -> Result<(), ConnectionError> {
+        self.connection.flush()
     }
 
     pub fn run_plan(
@@ -299,9 +344,28 @@ mod tests {
         let mut plan = InjectionPlan::new();
         plan_text(&mut plan, "ığ", &resolver());
         let pairs = plan.expected_pairs();
-        assert_eq!(pairs[0], (true, "idotless".to_string()));
-        assert_eq!(pairs[1], (false, "idotless".to_string()));
-        assert_eq!(pairs[2], (true, "gbreve".to_string()));
+        assert_eq!(pairs[0], (true, "ı".to_string()));
+        assert_eq!(pairs[1], (false, "ı".to_string()));
+        assert_eq!(pairs[2], (true, "ğ".to_string()));
+    }
+
+    #[test]
+    fn turkish_text_falls_back_to_unicode_plane_keysyms() {
+        struct UnicodeOnly;
+        impl KeyResolver for UnicodeOnly {
+            fn resolve(&self, keysym: u32) -> Option<(u32, bool)> {
+                let unicode = (0x100_0000..=0x1ff_ffff).contains(&keysym);
+                unicode.then_some((keysym, false))
+            }
+        }
+        let mut plan = InjectionPlan::new();
+        plan_text(&mut plan, "ığöç", &UnicodeOnly);
+        assert!(plan.unsupported.is_empty());
+        let pairs = plan.expected_pairs();
+        assert_eq!(pairs[0], (true, "ı".to_string()));
+        assert_eq!(pairs[2], (true, "ğ".to_string()));
+        assert_eq!(pairs[4], (true, "ö".to_string()));
+        assert_eq!(pairs[6], (true, "ç".to_string()));
     }
 
     #[test]
