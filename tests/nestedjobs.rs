@@ -107,9 +107,14 @@ fn command_timeout_is_reported_and_child_killed() {
     let _ = fs::remove_file(&stderr_path);
 }
 
+fn tool_available(name: &str) -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(name).is_file()))
+}
+
 #[test]
 fn started_server_answers_xdpyinfo_queries() {
-    if !nested::xvfb_available() {
+    if !nested::xvfb_available() || !tool_available("xdpyinfo") {
         return;
     }
     let _lock = hold_harness_lock();
