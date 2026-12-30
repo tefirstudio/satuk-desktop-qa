@@ -1542,7 +1542,7 @@ mod tests {
         let metrics = evidence_metrics(&report, 100, "root window of display :250");
         let text = serde_json::to_string(&metrics).expect("metrics serialize");
         let everything = format!("{text}\n{}\n", statement(&report, 100));
-        let findings = redact::scan_text(&everything, Some("adminsrv"));
+        let findings = redact::scan_text(&everything, Some("buildhost"));
         assert!(findings.is_empty(), "{findings:?}");
         assert!(serde_json::from_str::<Vec<Metric>>(&text).is_ok());
     }
