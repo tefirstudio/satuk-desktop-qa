@@ -13,6 +13,13 @@ fn kill_and_reap(child: &mut std::process::Child) {
     let _ = child.wait();
 }
 
+fn terminate_and_reap(child: &mut std::process::Child) {
+    if let Some(parsed) = rustix_process_id(child.id()) {
+        let _ = rustix::process::kill_process(parsed, rustix::process::Signal::TERM);
+    }
+    let _ = child.wait();
+}
+
 fn rustix_process_id(pid: u32) -> Option<rustix::process::Pid> {
     rustix::process::Pid::from_raw(pid as i32)
 }
@@ -74,17 +81,17 @@ fn xwayland_client_is_rejected_as_native_x11() {
         return;
     }
     let _lock = hold_harness_lock();
-    let source = ["/usr/bin/yes", "/bin/yes"]
+    let source = ["/usr/bin/timeout", "/bin/timeout"]
         .iter()
         .map(PathBuf::from)
         .find(|path| path.exists())
-        .expect("yes binary exists");
+        .expect("timeout binary exists");
     let dir = std::env::temp_dir().join(format!("satuk-qa-fakewayland-{}", std::process::id()));
     fs::create_dir_all(&dir).expect("create temp dir");
     let fake = dir.join("Xwayland");
-    fs::copy(&source, &fake).expect("copy yes as Xwayland");
+    fs::copy(&source, &fake).expect("copy timeout as Xwayland");
     let mut fake_server = Command::new(&fake)
-        .arg(":380")
+        .args(["60", "sh", "-c", "sleep 60", ":380"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -127,7 +134,7 @@ fn xwayland_client_is_rejected_as_native_x11() {
         .unwrap_or_default()
         .replace('\0', " ");
     kill_and_reap(&mut child);
-    kill_and_reap(&mut fake_server);
+    terminate_and_reap(&mut fake_server);
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(
         result.kind,
