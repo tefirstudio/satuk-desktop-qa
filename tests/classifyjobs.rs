@@ -90,10 +90,12 @@ fn xwayland_client_is_rejected_as_native_x11() {
     fs::create_dir_all(&dir).expect("create temp dir");
     let fake = dir.join("Xwayland");
     fs::copy(&source, &fake).expect("copy timeout as Xwayland");
+    let errfile = dir.join("stderr.log");
+    let stderr = fs::File::create(&errfile).expect("create stderr log");
     let mut fake_server = Command::new(&fake)
         .args(["60", "sh", "-c", "sleep 60", ":380"])
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::from(stderr))
         .spawn()
         .expect("spawn fake Xwayland");
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
@@ -129,7 +131,8 @@ fn xwayland_client_is_rejected_as_native_x11() {
     let cmdline = fs::read_to_string(format!("/proc/{}/cmdline", fake_server.id()))
         .unwrap_or_default()
         .replace('\0', " ");
-    let alive = fake_server.try_wait().expect("poll fake server").is_none();
+    let alive = fake_server.try_wait().expect("poll fake server");
+    let fake_err = fs::read_to_string(&errfile).unwrap_or_default();
     let environ = fs::read_to_string(format!("/proc/{}/environ", child.id()))
         .unwrap_or_default()
         .replace('\0', " ");
@@ -139,10 +142,17 @@ fn xwayland_client_is_rejected_as_native_x11() {
     assert_eq!(
         result.kind,
         SessionKind::Xwayland,
-        "reasons {:?}; second discovery {:?}; fake server {} alive {alive} comm {comm:?} cmdline {cmdline:?}; client environ {environ:?}",
+        "reasons {:?}; second discovery {:?}; fake server {} status {alive:?} comm {comm:?} cmdline {cmdline:?} stderr {fake_err:?}; client environ {:?}",
         result.reasons,
         again,
-        fake_server.id()
+        fake_server.id(),
+        environ
+            .lines()
+            .take(1)
+            .collect::<String>()
+            .chars()
+            .take(60)
+            .collect::<String>()
     );
     assert!(result.reasons[0].contains("Xwayland"));
 }
