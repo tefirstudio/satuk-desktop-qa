@@ -263,7 +263,7 @@ fn event_loop(
             .into()
     };
     let compositor: WlCompositor = globals
-        .bind(&qh, 1..=1, ())
+        .bind(&qh, 1..=4, ())
         .map_err(|_| missing("wl_compositor"))?;
     let shm: WlShm = globals
         .bind(&qh, 1..=1, ())
