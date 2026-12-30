@@ -17,7 +17,6 @@ fn rustix_process_id(pid: u32) -> Option<rustix::process::Pid> {
     rustix::process::Pid::from_raw(pid as i32)
 }
 
-
 fn hold_harness_lock() -> satukqa::nested::HarnessLock {
     satukqa::nested::HarnessLock::acquire(
         &std::env::temp_dir().join("satuk-qa-nested-tests.lock"),
