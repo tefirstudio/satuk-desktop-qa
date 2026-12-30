@@ -81,19 +81,19 @@ fn xwayland_client_is_rejected_as_native_x11() {
         return;
     }
     let _lock = hold_harness_lock();
-    let source = ["/usr/bin/timeout", "/bin/timeout"]
+    let source = ["/bin/sh", "/usr/bin/sh"]
         .iter()
         .map(PathBuf::from)
         .find(|path| path.exists())
-        .expect("timeout binary exists");
+        .expect("a POSIX shell exists");
     let dir = std::env::temp_dir().join(format!("satuk-qa-fakewayland-{}", std::process::id()));
     fs::create_dir_all(&dir).expect("create temp dir");
     let fake = dir.join("Xwayland");
-    fs::copy(&source, &fake).expect("copy timeout as Xwayland");
+    fs::copy(&source, &fake).expect("copy the shell as Xwayland");
     let errfile = dir.join("stderr.log");
     let stderr = fs::File::create(&errfile).expect("create stderr log");
     let mut fake_server = Command::new(&fake)
-        .args(["60", "sh", "-c", "sleep 60", ":380"])
+        .args(["-c", "sleep 20", ":380"])
         .stdout(Stdio::null())
         .stderr(Stdio::from(stderr))
         .spawn()
