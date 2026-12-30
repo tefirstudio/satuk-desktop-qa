@@ -443,7 +443,7 @@ fn scan_corpus(out: &Path, document: &Evidence) -> String {
     }
 }
 
-fn write_checksums(out: &Path) -> Result<(), String> {
+pub(crate) fn write_checksums(out: &Path) -> Result<(), String> {
     let mut names: Vec<String> = Vec::new();
     let entries =
         fs::read_dir(out).map_err(|error| format!("cannot list output directory: {error}"))?;
