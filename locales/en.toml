@@ -1,0 +1,22 @@
+[usage]
+demo = "Usage: satuk-demo <x11|wayland> [--title <text>] [--size <WxH>] [--dialog] [--parent <pid>] [--bright] [--color <name>] [--seconds <n>] [--log <path>]"
+scenario = "Usage: satuk-qa scenario <demo-x11|demo-wayland> --out <dir> [--resolution <WxH>] [--timeout-s <n>] [--seconds <n>]"
+
+[scenario]
+unknown = "Unknown scenario: {id}"
+
+[demo]
+missing_backend = "No backend was given; expected x11 or wayland"
+unknown_backend = "Unknown backend: {backend}"
+missing_argument = "Missing argument: {name}"
+unknown_option = "Unknown option: {name}"
+invalid_size = "Invalid size: {value} (expected WxH)"
+invalid_color = "Invalid color: {value}"
+invalid_seconds = "Invalid seconds: {value}"
+invalid_parent = "Invalid parent process id: {value}"
+log_open = "Cannot open the event log: {path}"
+x11_connect = "Cannot connect to the X display {display}"
+wayland_connect = "Cannot connect to the Wayland display {display}"
+wayland_global = "The Wayland compositor does not provide {name}"
+xkb_keymap = "Cannot compile the compositor keymap"
+parent_socket = "Cannot reach the parent demo socket of process {id}"

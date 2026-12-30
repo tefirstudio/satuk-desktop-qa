@@ -1,0 +1,22 @@
+[usage]
+demo = "Kullanım: satuk-demo <x11|wayland> [--title <metin>] [--size <WxH>] [--dialog] [--parent <pid>] [--bright] [--color <ad>] [--seconds <s>] [--log <yol>]"
+scenario = "Kullanım: satuk-qa scenario <demo-x11|demo-wayland> --out <dizin> [--resolution <WxH>] [--timeout-s <s>] [--seconds <s>]"
+
+[scenario]
+unknown = "Bilinmeyen senaryo: {id}"
+
+[demo]
+missing_backend = "Arka uç belirtilmedi; x11 ya da wayland bekleniyor"
+unknown_backend = "Bilinmeyen arka uç: {backend}"
+missing_argument = "Eksik argüman: {name}"
+unknown_option = "Bilinmeyen seçenek: {name}"
+invalid_size = "Geçersiz boyut: {value} (beklenen WxH)"
+invalid_color = "Geçersiz renk: {value}"
+invalid_seconds = "Geçersiz saniye: {value}"
+invalid_parent = "Geçersiz üst süreç kimliği: {value}"
+log_open = "Olay günlüğü açılamadı: {path}"
+x11_connect = "{display} X görüntüsüne bağlanılamadı"
+wayland_connect = "{display} Wayland görüntüsüne bağlanılamadı"
+wayland_global = "Wayland derleyicisi {name} arayüzünü sağlamıyor"
+xkb_keymap = "Derleyici klavye eşlemesi derlenemedi"
+parent_socket = "{id} sürecinin üst demo soketine ulaşılamadı"

@@ -12,11 +12,19 @@ path = "src/lib.rs"
 name = "satuk-qa"
 path = "src/main.rs"
 
+[[bin]]
+name = "satuk-demo"
+path = "src/bin/demo.rs"
+
 [dependencies]
-rustix = { version = "1", features = ["fs", "param", "process"] }
+rustix = { version = "1", features = ["fs", "mm", "param", "process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+wayland-client = { version = "0.31", default-features = false }
+wayland-protocols = { version = "0.32", default-features = false, features = ["client", "unstable"] }
+x11rb = { version = "0.14", default-features = false, features = ["libc", "xtest", "extra-traits"] }
+xkbcommon = { version = "0.9", default-features = false }
 
 [lints.rust]
 unsafe_code = "forbid"
