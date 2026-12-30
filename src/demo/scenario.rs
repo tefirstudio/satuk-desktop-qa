@@ -19,12 +19,12 @@ use std::process::Command as SystemCommand;
 use std::thread;
 use std::time::{Duration, Instant};
 
-const MAP_WAIT: Duration = Duration::from_secs(10);
-const CLOSE_WAIT: Duration = Duration::from_secs(15);
-const POLL_INTERVAL: Duration = Duration::from_millis(25);
-const SETXKMAP_WAIT: Duration = Duration::from_secs(10);
-const RESIZE_WIDTH: u32 = 640;
-const RESIZE_HEIGHT: u32 = 400;
+pub(crate) const MAP_WAIT: Duration = Duration::from_secs(10);
+pub(crate) const CLOSE_WAIT: Duration = Duration::from_secs(15);
+pub(crate) const POLL_INTERVAL: Duration = Duration::from_millis(25);
+pub(crate) const SETXKMAP_WAIT: Duration = Duration::from_secs(10);
+pub(crate) const RESIZE_WIDTH: u32 = 640;
+pub(crate) const RESIZE_HEIGHT: u32 = 400;
 const SCENARIO_ID_X11: &str = "demo-x11";
 const SCENARIO_ID_WAYLAND: &str = "demo-wayland";
 const UPPER_A: u32 = 0x41;
@@ -54,23 +54,23 @@ pub struct ScenarioSummary {
 }
 
 #[derive(Debug, Deserialize)]
-struct EventLine {
-    event: String,
+pub(crate) struct EventLine {
+    pub event: String,
     #[serde(default)]
-    phase: Option<String>,
+    pub phase: Option<String>,
     #[serde(default)]
-    keysym: Option<String>,
+    pub keysym: Option<String>,
     #[serde(default)]
-    width: Option<u32>,
+    pub width: Option<u32>,
     #[serde(default)]
-    height: Option<u32>,
+    pub height: Option<u32>,
     #[serde(default)]
     reason: Option<String>,
     #[serde(default)]
     code: Option<i32>,
     #[serde(default)]
-    window: Option<u64>,
-    timestamp_ns: u64,
+    pub window: Option<u64>,
+    pub timestamp_ns: u64,
 }
 
 #[derive(Serialize)]
@@ -95,7 +95,7 @@ pub fn demo_binary_path() -> PathBuf {
     PathBuf::from("satuk-demo")
 }
 
-fn read_events(path: &Path) -> Vec<EventLine> {
+pub(crate) fn read_events(path: &Path) -> Vec<EventLine> {
     let Ok(text) = fs::read_to_string(path) else {
         return Vec::new();
     };
@@ -104,7 +104,7 @@ fn read_events(path: &Path) -> Vec<EventLine> {
         .collect()
 }
 
-fn wait_for_event_line(
+pub(crate) fn wait_for_event_line(
     path: &Path,
     predicate: &impl Fn(&EventLine) -> bool,
     deadline: Instant,
@@ -122,7 +122,7 @@ fn wait_for_event_line(
     }
 }
 
-fn build_plan(mapping: &impl KeyResolver) -> InjectionPlan {
+pub(crate) fn build_plan(mapping: &impl KeyResolver) -> InjectionPlan {
     let mut plan = InjectionPlan::new();
     inject::plan_text(&mut plan, "ığuşöç+!", mapping);
     inject::plan_gap(&mut plan, Duration::from_millis(30));
@@ -163,7 +163,7 @@ fn push_rapid_releases(plan: &mut InjectionPlan, mapping: &impl KeyResolver) {
     }
 }
 
-fn write_plan_artifact(out: &Path, plan: Option<&InjectionPlan>) {
+pub(crate) fn write_plan_artifact(out: &Path, plan: Option<&InjectionPlan>) {
     let records: Vec<PlanRecord> = plan
         .map(|plan| plan.events.iter().map(record_of).collect())
         .unwrap_or_default();
@@ -185,12 +185,12 @@ fn record_of(event: &inject::PlannedEvent) -> PlanRecord {
     }
 }
 
-fn kill_child(child: &mut std::process::Child) {
+pub(crate) fn kill_child(child: &mut std::process::Child) {
     let _ = child.kill();
     let _ = child.wait();
 }
 
-fn spawn_client(
+pub(crate) fn spawn_client(
     demo_binary: &Path,
     arguments: &[String],
     display: &str,
@@ -228,7 +228,7 @@ fn try_setxkbmap(server: &mut NestedServer, layout: &str, out: &Path) -> Result<
     Ok(outcome.success())
 }
 
-fn switch_layout(server: &mut NestedServer, out: &Path) -> (String, bool, String) {
+pub(crate) fn switch_layout(server: &mut NestedServer, out: &Path) -> (String, bool, String) {
     let available = |name: &str| {
         std::env::var_os("PATH")
             .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(name).is_file()))
@@ -279,7 +279,7 @@ fn switch_layout(server: &mut NestedServer, out: &Path) -> (String, bool, String
     }
 }
 
-fn query_layout(server: &mut NestedServer, out: &Path) -> Option<String> {
+pub(crate) fn query_layout(server: &mut NestedServer, out: &Path) -> Option<String> {
     let stdout_path = out.join("setxkbmap-query.log");
     let stderr_path = out.join("setxkbmap-query-error.log");
     let outcome = server
@@ -304,7 +304,7 @@ fn query_layout(server: &mut NestedServer, out: &Path) -> Option<String> {
         .map(|layout| layout.trim().to_string())
 }
 
-fn result(
+pub(crate) fn result(
     id: &str,
     status: Status,
     outcome: Outcome,
@@ -329,12 +329,47 @@ fn finish(
     artifacts: Vec<Artifact>,
     notes: Vec<String>,
 ) -> Result<ScenarioSummary, String> {
+    finish_with(
+        options,
+        session,
+        scenario,
+        "",
+        EvidenceBundle {
+            results,
+            metrics,
+            artifacts,
+            notes,
+        },
+    )
+}
+
+pub(crate) struct EvidenceBundle {
+    pub results: Vec<ResultEntry>,
+    pub metrics: Vec<Metric>,
+    pub artifacts: Vec<Artifact>,
+    pub notes: Vec<String>,
+}
+
+pub(crate) fn finish_with(
+    options: &ScenarioOptions,
+    session: SessionType,
+    scenario: &str,
+    reproduction_suffix: &str,
+    bundle: EvidenceBundle,
+) -> Result<ScenarioSummary, String> {
+    let EvidenceBundle {
+        results,
+        metrics,
+        artifacts,
+        notes,
+    } = bundle;
     let reproduction = format!(
-        "satuk-qa scenario {scenario} --out <dir> --resolution {}x{} --timeout-s {} --seconds {}",
+        "satuk-qa scenario {scenario} --out <dir> --resolution {}x{} --timeout-s {} --seconds {}{}",
         options.resolution.0,
         options.resolution.1,
         options.timeout.as_secs(),
         options.client_seconds,
+        reproduction_suffix,
     );
     let seconds = evidence::now_unix_seconds();
     let mut document = Evidence {
@@ -424,6 +459,9 @@ fn scan_corpus(out: &Path, document: &Evidence) -> String {
         "injection-plan.json",
         "setxkbmap.log",
         "setxkbmap-error.log",
+        "trace.json",
+        "trace-typing.json",
+        "trace-stress.json",
     ] {
         if let Ok(text) = fs::read_to_string(out.join(name)) {
             corpus.push_str(&text);
@@ -469,7 +507,12 @@ pub(crate) fn write_checksums(out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn artifact(out: &Path, name: &str, kind: ArtifactKind, proves: &str) -> Option<Artifact> {
+pub(crate) fn artifact(
+    out: &Path,
+    name: &str,
+    kind: ArtifactKind,
+    proves: &str,
+) -> Option<Artifact> {
     evidence::artifact_for_file(out, name, kind, proves)
 }
 

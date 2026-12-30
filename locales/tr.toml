@@ -1,6 +1,6 @@
 [usage]
 demo = "Kullanım: satuk-demo <x11|wayland> [--title <metin>] [--size <WxH>] [--dialog] [--parent <pid>] [--bright] [--color <ad>] [--seconds <s>] [--log <yol>]"
-scenario = "Kullanım: satuk-qa scenario <demo-x11|demo-wayland|frame-x11> --out <dizin> [--resolution <WxH>] [--timeout-s <s>] [--seconds <s>] [--interval-ms <s>] [--expect-dark] [--compositor <komut...>]"
+scenario = "Kullanım: satuk-qa scenario <demo-x11|demo-wayland|frame-x11|record-x11|replay-x11> --out <dizin> [--trace <dosya>] [--resolution <WxH>] [--timeout-s <s>] [--seconds <s>] [--interval-ms <s>] [--expect-dark] [--compositor <komut...>]"
 
 [scenario]
 unknown = "Bilinmeyen senaryo: {id}"
