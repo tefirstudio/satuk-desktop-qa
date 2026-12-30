@@ -360,8 +360,25 @@ mod tests {
 
     #[test]
     fn known_occupied_displays_are_not_free() {
-        let occupied = (FIRST_DISPLAY..=LAST_DISPLAY).find(|display| !display_is_free(*display));
-        assert_eq!(occupied, None);
+        if !xvfb_available() {
+            return;
+        }
+        let lock = HarnessLock::acquire(
+            &std::env::temp_dir().join("satuk-qa-nested-tests.lock"),
+            Duration::from_secs(120),
+        );
+        let Some(lock) = lock else {
+            return;
+        };
+        let server = NestedServer::start(640, 480).expect("start Xvfb");
+        let occupied = server.display_number();
+        assert!(!display_is_free(occupied));
+        if let Some(free) = find_free_display() {
+            assert_ne!(free, occupied);
+        }
+        server.stop().expect("stop Xvfb");
+        drop(lock);
+        assert!(display_is_free(occupied));
     }
 
     #[test]
