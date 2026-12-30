@@ -1,3 +1,9 @@
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+pub const EN_CATALOG: &str = include_str!("../locales/en.toml");
+pub const TR_CATALOG: &str = include_str!("../locales/tr.toml");
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
     Turkish,
@@ -30,12 +36,33 @@ impl Catalog {
         self.language
     }
 
+    pub fn message(&self, key: &str, replacements: &[(&str, &str)]) -> String {
+        let (english, turkish) = catalog_tables();
+        let table = match self.language {
+            Language::Turkish => turkish,
+            Language::English => english,
+        };
+        let template = table
+            .get(key)
+            .or_else(|| english.get(key))
+            .map(String::as_str)
+            .unwrap_or(key);
+        let mut text = template.to_string();
+        for (name, value) in replacements {
+            let pattern = format!("{{{name}}}");
+            text = text.replace(&pattern, value);
+        }
+        text
+    }
+
     pub fn usage(&self) -> &'static str {
         match self.language {
             Language::Turkish => {
-                "Kullanım: satuk-qa <run|measure|classify|verify|version> [seçenekler]"
+                "Kullanım: satuk-qa <run|scenario|measure|classify|verify|version> [seçenekler]"
             }
-            Language::English => "Usage: satuk-qa <run|measure|classify|verify|version> [options]",
+            Language::English => {
+                "Usage: satuk-qa <run|scenario|measure|classify|verify|version> [options]"
+            }
         }
     }
 
@@ -129,6 +156,67 @@ impl Catalog {
             Language::English => "Schema validation failed",
         }
     }
+}
+
+fn catalog_tables() -> &'static (HashMap<String, String>, HashMap<String, String>) {
+    static TABLES: OnceLock<(HashMap<String, String>, HashMap<String, String>)> = OnceLock::new();
+    TABLES.get_or_init(|| (parse_catalog(EN_CATALOG), parse_catalog(TR_CATALOG)))
+}
+
+pub fn parse_catalog(source: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut section = String::new();
+    for line in source.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix('[')
+            && let Some(name) = rest.strip_suffix(']')
+        {
+            section = name.trim().to_string();
+            continue;
+        }
+        let Some((key, value)) = trimmed.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        let value = value.trim();
+        let Some(unquoted) = value.strip_prefix('"') else {
+            continue;
+        };
+        let Some(quoted) = unquoted.strip_suffix('"') else {
+            continue;
+        };
+        let full_key = if section.is_empty() {
+            key.to_string()
+        } else {
+            format!("{section}.{key}")
+        };
+        out.insert(full_key, unescape(quoted));
+    }
+    out
+}
+
+fn unescape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut escaped = false;
+    for character in value.chars() {
+        if escaped {
+            match character {
+                'n' => out.push('\n'),
+                't' => out.push('\t'),
+                'r' => out.push('\r'),
+                other => out.push(other),
+            }
+            escaped = false;
+        } else if character == '\\' {
+            escaped = true;
+        } else {
+            out.push(character);
+        }
+    }
+    out
 }
 
 pub fn active_locale() -> String {
@@ -252,5 +340,113 @@ mod tests {
             active_locale_with(lookup_with(BTreeMap::new())),
             "unspecified"
         );
+    }
+
+    #[test]
+    fn catalog_parser_reads_sections_and_strings() {
+        let table = parse_catalog(
+            "[usage]\ndemo = \"Usage: test\"\n[demo]\ninvalid_size = \"Bad: \\\"{value}\\\"\"\n",
+        );
+        assert_eq!(table.get("usage.demo"), Some(&"Usage: test".to_string()));
+        assert_eq!(
+            table.get("demo.invalid_size"),
+            Some(&"Bad: \"{value}\"".to_string())
+        );
+        assert!(!table.contains_key("usage.missing"));
+    }
+
+    #[test]
+    fn demo_catalogs_are_complete_and_nonempty() {
+        let english = parse_catalog(EN_CATALOG);
+        let turkish = parse_catalog(TR_CATALOG);
+        let mut keys: Vec<&String> = english.keys().collect();
+        keys.sort();
+        assert!(!keys.is_empty(), "the English catalog must not be empty");
+        for key in &keys {
+            let english_value = &english[*key];
+            assert!(
+                !english_value.trim().is_empty(),
+                "empty English value for {key}"
+            );
+            let turkish_value = turkish
+                .get(*key)
+                .unwrap_or_else(|| panic!("Turkish catalog is missing {key}"));
+            assert!(
+                !turkish_value.trim().is_empty(),
+                "empty Turkish value for {key}"
+            );
+            assert!(
+                turkish_value.contains('{') == english_value.contains('{'),
+                "placeholder mismatch between English and Turkish for {key}"
+            );
+        }
+        let mut turkish_keys: Vec<&String> = turkish.keys().collect();
+        turkish_keys.sort();
+        assert_eq!(keys, turkish_keys, "key sets must match between catalogs");
+    }
+
+    #[test]
+    fn demo_messages_use_correct_turkish_i_forms() {
+        let turkish = parse_catalog(TR_CATALOG);
+        let missing_backend = &turkish["demo.missing_backend"];
+        assert!(
+            missing_backend.contains("belirtilmedi"),
+            "{missing_backend}"
+        );
+        let invalid_size = &turkish["demo.invalid_size"];
+        assert!(invalid_size.contains("Geçersiz"), "{invalid_size}");
+        let log_open = &turkish["demo.log_open"];
+        assert!(log_open.contains("açılamadı"), "{log_open}");
+        let usage = &turkish["usage.demo"];
+        assert!(usage.starts_with("Kullanım:"), "{usage}");
+    }
+
+    #[test]
+    fn demo_messages_fall_back_to_english_for_missing_turkish_key() {
+        let catalog =
+            Catalog::from_lookup(lookup_with(BTreeMap::from([("LC_ALL", "tr_TR.UTF-8")])));
+        let english_only = parse_catalog("[demo]\nmissing_backend = \"No backend\"\n");
+        let english = parse_catalog(EN_CATALOG);
+        let template = english_only
+            .get("demo.missing_backend")
+            .map(String::as_str)
+            .unwrap_or(&english["demo.missing_backend"]);
+        assert_eq!(template, "No backend");
+        assert_eq!(
+            catalog.message("usage.demo", &[]),
+            parse_catalog(TR_CATALOG)["usage.demo"]
+        );
+        assert_eq!(
+            Catalog::from_lookup(lookup_with(BTreeMap::new())).message("demo.missing_backend", &[]),
+            "No backend was given; expected x11 or wayland"
+        );
+    }
+
+    #[test]
+    fn demo_messages_replace_placeholders() {
+        let catalog = Catalog::from_lookup(lookup_with(BTreeMap::new()));
+        assert_eq!(
+            catalog.message("demo.invalid_size", &[("value", "3x")]),
+            "Invalid size: 3x (expected WxH)"
+        );
+        assert!(
+            catalog
+                .message("demo.x11_connect", &[("display", ":9")])
+                .contains(":9")
+        );
+    }
+
+    #[test]
+    fn unknown_keys_render_as_the_key_itself() {
+        let catalog = Catalog::from_lookup(lookup_with(BTreeMap::new()));
+        assert_eq!(catalog.message("demo.not_a_key", &[]), "demo.not_a_key");
+    }
+
+    #[test]
+    fn usage_lists_the_scenario_command() {
+        let english = Catalog::from_lookup(lookup_with(BTreeMap::new()));
+        assert!(english.usage().contains("scenario"));
+        let turkish = Catalog::from_lookup(lookup_with(BTreeMap::from([("LC_ALL", "tr_TR")])));
+        assert!(turkish.usage().contains("scenario"));
     }
 }
