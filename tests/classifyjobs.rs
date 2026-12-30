@@ -17,9 +17,6 @@ fn rustix_process_id(pid: u32) -> Option<rustix::process::Pid> {
     rustix::process::Pid::from_raw(pid as i32)
 }
 
-fn wait_briefly() {
-    thread::sleep(Duration::from_millis(200));
-}
 
 fn hold_harness_lock() -> satukqa::nested::HarnessLock {
     satukqa::nested::HarnessLock::acquire(
@@ -93,7 +90,28 @@ fn xwayland_client_is_rejected_as_native_x11() {
         .stderr(Stdio::null())
         .spawn()
         .expect("spawn fake Xwayland");
-    wait_briefly();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        if satukqa::classify::find_x_server(380).is_some() {
+            break;
+        }
+        if fake_server.try_wait().expect("poll fake server").is_some() {
+            panic!("fake Xwayland server exited early");
+        }
+        if std::time::Instant::now() > deadline {
+            let comm =
+                fs::read_to_string(format!("/proc/{}/comm", fake_server.id())).unwrap_or_default();
+            let cmdline = fs::read_to_string(format!("/proc/{}/cmdline", fake_server.id()))
+                .unwrap_or_default()
+                .replace('\0', " ");
+            panic!(
+                "fake Xwayland server {} was never discovered: comm {comm:?} cmdline {cmdline:?} source {:?}",
+                fake_server.id(),
+                fs::metadata(&source).map(|meta| meta.len())
+            );
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
     let mut child = Command::new("sleep")
         .arg("10")
         .env("DISPLAY", ":380")
