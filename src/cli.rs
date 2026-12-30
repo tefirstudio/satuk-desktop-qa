@@ -3,6 +3,7 @@ use crate::evidence::{
     self, ArtifactKind, Evidence, ResultEntry, Run, Status, Tier, artifact_for_file,
     verify_document,
 };
+use crate::frames;
 use crate::measure::{self, Sampler};
 use crate::nested::NestedServer;
 use crate::redact;
@@ -538,6 +539,9 @@ pub struct ScenarioInvocation {
     pub resolution: (u32, u32),
     pub timeout_s: u64,
     pub client_seconds: u64,
+    pub interval_ms: u64,
+    pub expect_dark: bool,
+    pub compositor: Option<Vec<OsString>>,
 }
 
 pub fn parse_scenario_options(
@@ -547,7 +551,7 @@ pub fn parse_scenario_options(
     let Some(scenario) = arguments.first() else {
         return Err(catalog.message("usage.scenario", &[]));
     };
-    let valid_scenario = matches!(scenario.as_str(), "demo-x11" | "demo-wayland");
+    let valid_scenario = matches!(scenario.as_str(), "demo-x11" | "demo-wayland" | "frame-x11");
     if !valid_scenario {
         return Err(catalog.message("scenario.unknown", &[("id", scenario)]));
     }
@@ -555,11 +559,29 @@ pub fn parse_scenario_options(
     let mut resolution: Option<(u32, u32)> = None;
     let mut timeout_s: u64 = 90;
     let mut client_seconds: u64 = 20;
+    let mut interval_ms = frames::DEFAULT_INTERVAL_MS;
+    let mut expect_dark = false;
+    let mut compositor: Option<Vec<OsString>> = None;
     let mut index = 1;
     while index < arguments.len() {
         let argument = arguments[index].as_str();
+        if argument == "--expect-dark" {
+            expect_dark = true;
+            index += 1;
+            continue;
+        }
+        if argument == "--compositor" {
+            index += 1;
+            let Some(program) = arguments.get(index) else {
+                return Err(catalog.missing_argument("--compositor"));
+            };
+            let mut vector = vec![OsString::from(program.as_str())];
+            vector.extend(arguments[index + 1..].iter().map(OsString::from));
+            compositor = Some(vector);
+            break;
+        }
         let value = match argument {
-            "--out" | "--resolution" | "--timeout-s" | "--seconds" => {
+            "--out" | "--resolution" | "--timeout-s" | "--seconds" | "--interval-ms" => {
                 index += 1;
                 let Some(value) = arguments.get(index) else {
                     return Err(catalog.missing_argument(argument));
@@ -589,6 +611,14 @@ pub fn parse_scenario_options(
                     return Err(format!("invalid seconds: {value}"));
                 }
             }
+            "--interval-ms" => {
+                interval_ms = value
+                    .parse()
+                    .map_err(|_| format!("invalid interval: {value}"))?;
+                if interval_ms == 0 || interval_ms > 600_000 {
+                    return Err(format!("invalid interval: {value}"));
+                }
+            }
             _ => unreachable!("flags are matched above"),
         }
         index += 1;
@@ -602,6 +632,9 @@ pub fn parse_scenario_options(
         resolution: resolution.unwrap_or((1366, 768)),
         timeout_s,
         client_seconds,
+        interval_ms,
+        expect_dark,
+        compositor,
     })
 }
 
@@ -621,7 +654,30 @@ fn command_scenario(rest: &[String], catalog: &Catalog) -> i32 {
     };
     let outcome = match invocation.scenario.as_str() {
         "demo-x11" => crate::demo::scenario::run_demo_x11(&options),
-        "demo-wayland" => crate::demo::scenario::run_demo_wayland(&options),
+        "demo-wayland" => match invocation.compositor.as_ref() {
+            Some(vector) => {
+                let Some(spec) = crate::demo::compositor::CompositorSpec::from_arguments(vector)
+                else {
+                    eprintln!(
+                        "{}",
+                        catalog.error_prefix("the --compositor flag needs a command to run")
+                    );
+                    return 2;
+                };
+                crate::demo::scenario::run_demo_wayland_with_compositor(&options, &spec)
+            }
+            None => crate::demo::scenario::run_demo_wayland(&options),
+        },
+        "frame-x11" => {
+            let frame_options = frames::FrameOptions {
+                out: invocation.out.clone(),
+                resolution: invocation.resolution,
+                interval: Duration::from_millis(invocation.interval_ms),
+                expect_dark: invocation.expect_dark,
+                ..Default::default()
+            };
+            frames::run_frame_x11(&frame_options)
+        }
         _ => unreachable!("parse_scenario_options rejects unknown scenario ids"),
     };
     match outcome {
@@ -976,5 +1032,92 @@ mod tests {
     #[test]
     fn no_command_prints_usage_and_exits_with_two() {
         assert_eq!(run([]), 2);
+    }
+
+    #[test]
+    fn frame_scenario_flags_parse() {
+        let arguments: Vec<String> = [
+            "frame-x11",
+            "--out",
+            "/tmp/satuk-qa-frame",
+            "--interval-ms",
+            "50",
+            "--expect-dark",
+        ]
+        .iter()
+        .map(|value| value.to_string())
+        .collect();
+        let invocation = parse_scenario_options(&arguments, &plain_catalog()).expect("parse");
+        assert_eq!(invocation.scenario, "frame-x11");
+        assert_eq!(invocation.interval_ms, 50);
+        assert!(invocation.expect_dark);
+        assert_eq!(invocation.resolution, (1366, 768));
+    }
+
+    #[test]
+    fn compositor_vector_captures_every_remaining_argument() {
+        let arguments: Vec<String> = [
+            "demo-wayland",
+            "--out",
+            "/tmp/satuk-qa-wayland",
+            "--compositor",
+            "weston",
+            "--socket=x",
+            "extra",
+        ]
+        .iter()
+        .map(|value| value.to_string())
+        .collect();
+        let invocation = parse_scenario_options(&arguments, &plain_catalog()).expect("parse");
+        let vector = invocation.compositor.expect("compositor vector");
+        assert_eq!(
+            vector,
+            vec![
+                OsString::from("weston"),
+                OsString::from("--socket=x"),
+                OsString::from("extra")
+            ]
+        );
+    }
+
+    #[test]
+    fn compositor_without_a_program_is_rejected() {
+        let arguments: Vec<String> = ["demo-wayland", "--out", "/tmp/x", "--compositor"]
+            .iter()
+            .map(|value| value.to_string())
+            .collect();
+        assert!(parse_scenario_options(&arguments, &plain_catalog()).is_err());
+    }
+
+    #[test]
+    fn demo_wayland_without_the_flag_keeps_no_compositor() {
+        let arguments: Vec<String> = ["demo-wayland", "--out", "/tmp/x"]
+            .iter()
+            .map(|value| value.to_string())
+            .collect();
+        let invocation = parse_scenario_options(&arguments, &plain_catalog()).expect("parse");
+        assert!(invocation.compositor.is_none());
+    }
+
+    #[test]
+    fn frame_scenario_interval_defaults_and_limits() {
+        let arguments: Vec<String> = ["frame-x11", "--out", "/tmp/satuk-qa-frame"]
+            .iter()
+            .map(|value| value.to_string())
+            .collect();
+        let invocation = parse_scenario_options(&arguments, &plain_catalog()).expect("parse");
+        assert_eq!(invocation.interval_ms, 100);
+        assert!(!invocation.expect_dark);
+        let invalid: Vec<String> = [
+            "frame-x11",
+            "--out",
+            "/tmp/satuk-qa-frame",
+            "--interval-ms",
+            "0",
+        ]
+        .iter()
+        .map(|value| value.to_string())
+        .collect();
+        assert!(parse_scenario_options(&invalid, &plain_catalog()).is_err());
     }
 }

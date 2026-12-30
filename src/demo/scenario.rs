@@ -1,5 +1,6 @@
 use crate::catalog;
 use crate::demo::compare::{self, KeyCounts};
+use crate::demo::compositor;
 use crate::demo::events::PRESS;
 use crate::demo::inject::{self, InjectionPlan, Injector, KeyResolver};
 use crate::demo::keys;
@@ -443,7 +444,7 @@ fn scan_corpus(out: &Path, document: &Evidence) -> String {
     }
 }
 
-fn write_checksums(out: &Path) -> Result<(), String> {
+pub(crate) fn write_checksums(out: &Path) -> Result<(), String> {
     let mut names: Vec<String> = Vec::new();
     let entries =
         fs::read_dir(out).map_err(|error| format!("cannot list output directory: {error}"))?;
@@ -1134,111 +1135,146 @@ pub fn run_demo_wayland(options: &ScenarioOptions) -> Result<ScenarioSummary, St
             notes.push("the demo-wayland scenario needs a live Wayland compositor socket; none was present".to_string());
         }
         Some(path) => {
-            let demo_binary = demo_binary_path();
-            let arguments = vec![
-                "wayland".to_string(),
-                "--seconds".to_string(),
-                options.client_seconds.min(6).to_string(),
-                "--log".to_string(),
-                options
-                    .out
-                    .join("demo-events.jsonl")
-                    .to_string_lossy()
-                    .to_string(),
-                "--title".to_string(),
-                "Satuk demo probe".to_string(),
-                "--size".to_string(),
-                "480x320".to_string(),
-            ];
-            let stdout_file = fs::File::create(options.out.join("stdout.log"))
-                .map_err(|error| format!("cannot create stdout log: {error}"))?;
-            let stderr_file = fs::File::create(options.out.join("stderr.log"))
-                .map_err(|error| format!("cannot create stderr log: {error}"))?;
-            let mut child = SystemCommand::new(&demo_binary)
-                .args(&arguments)
-                .stdout(stdout_file)
-                .stderr(stderr_file)
-                .spawn()
-                .map_err(|error| format!("cannot start satuk-demo: {error}"))?;
-            let events_path = options.out.join("demo-events.jsonl");
-            let mapped = wait_for_event_line(
-                &events_path,
-                &|event: &EventLine| event.event == "map",
-                Instant::now() + MAP_WAIT,
-            );
-            results.push(result(
-                "demo-wayland-map",
-                if mapped.is_some() {
-                    Status::Pass
-                } else {
-                    Status::Fail
-                },
-                Outcome::Measured,
-                if mapped.is_some() {
-                    format!("the demo window mapped on the compositor socket {path:?}")
-                } else {
-                    "the demo window did not map on the compositor".to_string()
-                },
-                started.elapsed().as_millis() as u64,
-            ));
-            let mut code = None;
-            let exit_deadline = Instant::now() + CLOSE_WAIT;
-            loop {
-                match child.try_wait() {
-                    Ok(Some(status)) => {
-                        code = status.code();
-                        break;
-                    }
-                    Ok(None) => {
-                        if Instant::now() >= exit_deadline {
-                            kill_child(&mut child);
-                            code = child.wait().ok().and_then(|status| status.code());
-                            break;
-                        }
-                        thread::sleep(POLL_INTERVAL);
-                    }
-                    Err(_) => break,
-                }
-            }
-            let events = read_events(&events_path);
-            let exited = code == Some(0)
-                && events
-                    .iter()
-                    .any(|event| event.event == "exit" && event.code == Some(0));
-            results.push(result(
-                SCENARIO_ID_WAYLAND,
-                if exited { Status::Pass } else { Status::Fail },
-                Outcome::Measured,
-                if exited {
-                    "the demo client exited cleanly on the Wayland compositor".to_string()
-                } else {
-                    format!("the demo client did not exit cleanly (code {code:?})")
-                },
-                started.elapsed().as_millis() as u64,
-            ));
-            notes.push(format!(
-                "the demo-wayland scenario ran against the compositor socket {path:?}"
-            ));
+            run_wayland_client_checks(options, started, path, None, &mut results, &mut notes)?;
         }
     }
-    let mut artifacts = Vec::new();
+    let artifacts = wayland_artifacts(&options.out);
+    finish(
+        options,
+        SessionType::Wayland,
+        SCENARIO_ID_WAYLAND,
+        results,
+        Vec::new(),
+        artifacts,
+        notes,
+    )
+}
+
+pub fn run_demo_wayland_with_compositor(
+    options: &ScenarioOptions,
+    spec: &compositor::CompositorSpec,
+) -> Result<ScenarioSummary, String> {
+    let started = Instant::now();
+    fs::create_dir_all(&options.out)
+        .map_err(|error| format!("cannot create output directory: {error}"))?;
+    let mut results: Vec<ResultEntry> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    notes.push(EXTERNAL_COMPOSITOR_NOTE.to_string());
+    let runtime_dir = compositor::create_runtime_dir()
+        .map_err(|error| format!("cannot create the compositor runtime directory: {error}"))?;
+    let stdout_path = options.out.join("compositor-stdout.log");
+    let stderr_path = options.out.join("compositor-stderr.log");
+    let mut run = match compositor::CompositorRun::spawn(
+        spec,
+        &runtime_dir,
+        &compositor::next_display_name(),
+        &stdout_path,
+        &stderr_path,
+    ) {
+        Ok(run) => run,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&runtime_dir);
+            results.push(result(
+                "demo-wayland-compositor",
+                Status::Fail,
+                Outcome::Measured,
+                format!("the compositor command failed to start: {error}"),
+                started.elapsed().as_millis() as u64,
+            ));
+            let artifacts = wayland_artifacts(&options.out);
+            return finish(
+                options,
+                SessionType::Wayland,
+                SCENARIO_ID_WAYLAND,
+                results,
+                Vec::new(),
+                artifacts,
+                notes,
+            );
+        }
+    };
+    notes.push(format!(
+        "the compositor was started as pid {} with WAYLAND_DISPLAY {} in a temporary XDG_RUNTIME_DIR",
+        run.pid(),
+        run.display_name
+    ));
+    let socket_ready = run.wait_for_socket(compositor::SOCKET_WAIT);
+    results.push(result(
+        "demo-wayland-compositor",
+        if socket_ready {
+            Status::Pass
+        } else {
+            Status::Fail
+        },
+        Outcome::Measured,
+        if socket_ready {
+            format!(
+                "the compositor socket {:?} of pid {} appeared within {} s",
+                run.socket_path,
+                run.pid(),
+                compositor::SOCKET_WAIT.as_secs()
+            )
+        } else {
+            format!(
+                "no compositor socket appeared within {} s",
+                compositor::SOCKET_WAIT.as_secs()
+            )
+        },
+        started.elapsed().as_millis() as u64,
+    ));
+    if socket_ready {
+        run_wayland_client_checks(
+            options,
+            started,
+            run.socket_path.clone(),
+            Some((&runtime_dir, run.display_name.clone())),
+            &mut results,
+            &mut notes,
+        )?;
+    } else {
+        results.push(result(
+            SCENARIO_ID_WAYLAND,
+            Status::Blocked,
+            Outcome::Untested,
+            "the compositor socket never appeared, so the demo client was not started".to_string(),
+            started.elapsed().as_millis() as u64,
+        ));
+    }
+    let stop_outcome = run.stop();
+    drop(run);
+    results.push(result(
+        "demo-wayland-compositor-stop",
+        if stop_outcome.reaped {
+            Status::Pass
+        } else {
+            Status::Fail
+        },
+        Outcome::Measured,
+        if !stop_outcome.reaped {
+            "the compositor process could not be reaped".to_string()
+        } else if stop_outcome.forced {
+            "the compositor ignored SIGTERM and was killed".to_string()
+        } else if stop_outcome.clean {
+            "the compositor exited cleanly after the stop request".to_string()
+        } else {
+            "the compositor stopped on the SIGTERM request and was reaped".to_string()
+        },
+        started.elapsed().as_millis() as u64,
+    ));
+    let mut artifacts = wayland_artifacts(&options.out);
     for (name, proves) in [
-        ("stdout.log", "Captured standard output of the demo client"),
-        ("stderr.log", "Captured standard error of the demo client"),
+        (
+            "compositor-stdout.log",
+            "Captured standard output of the external compositor",
+        ),
+        (
+            "compositor-stderr.log",
+            "Captured standard error of the external compositor",
+        ),
     ] {
         if let Some(entry) = artifact(&options.out, name, ArtifactKind::Log, proves) {
             artifacts.push(entry);
         }
-    }
-    if options.out.join("demo-events.jsonl").exists()
-        && let Some(entry) = artifact(
-            &options.out,
-            "demo-events.jsonl",
-            ArtifactKind::Log,
-            "JSON Lines event log recorded by the satuk-demo client",
-        )
-    {
-        artifacts.push(entry);
     }
     finish(
         options,
@@ -1249,6 +1285,133 @@ pub fn run_demo_wayland(options: &ScenarioOptions) -> Result<ScenarioSummary, St
         artifacts,
         notes,
     )
+}
+
+const EXTERNAL_COMPOSITOR_NOTE: &str = "real compositor runs happen in evidence runs, not CI; the --compositor mode drives the compositor named on the command line";
+
+fn wayland_artifacts(out: &Path) -> Vec<Artifact> {
+    let mut artifacts = Vec::new();
+    for (name, proves) in [
+        ("stdout.log", "Captured standard output of the demo client"),
+        ("stderr.log", "Captured standard error of the demo client"),
+    ] {
+        if let Some(entry) = artifact(out, name, ArtifactKind::Log, proves) {
+            artifacts.push(entry);
+        }
+    }
+    if out.join("demo-events.jsonl").exists()
+        && let Some(entry) = artifact(
+            out,
+            "demo-events.jsonl",
+            ArtifactKind::Log,
+            "JSON Lines event log recorded by the satuk-demo client",
+        )
+    {
+        artifacts.push(entry);
+    }
+    artifacts
+}
+
+fn run_wayland_client_checks(
+    options: &ScenarioOptions,
+    started: Instant,
+    socket: PathBuf,
+    runtime_env: Option<(&Path, String)>,
+    results: &mut Vec<ResultEntry>,
+    notes: &mut Vec<String>,
+) -> Result<(), String> {
+    let demo_binary = demo_binary_path();
+    let arguments = vec![
+        "wayland".to_string(),
+        "--seconds".to_string(),
+        options.client_seconds.min(6).to_string(),
+        "--log".to_string(),
+        options
+            .out
+            .join("demo-events.jsonl")
+            .to_string_lossy()
+            .to_string(),
+        "--title".to_string(),
+        "Satuk demo probe".to_string(),
+        "--size".to_string(),
+        "480x320".to_string(),
+    ];
+    let stdout_file = fs::File::create(options.out.join("stdout.log"))
+        .map_err(|error| format!("cannot create stdout log: {error}"))?;
+    let stderr_file = fs::File::create(options.out.join("stderr.log"))
+        .map_err(|error| format!("cannot create stderr log: {error}"))?;
+    let mut command = SystemCommand::new(&demo_binary);
+    command
+        .args(&arguments)
+        .stdout(stdout_file)
+        .stderr(stderr_file);
+    if let Some((dir, display)) = runtime_env {
+        command.env("XDG_RUNTIME_DIR", dir);
+        command.env("WAYLAND_DISPLAY", display);
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("cannot start satuk-demo: {error}"))?;
+    let events_path = options.out.join("demo-events.jsonl");
+    let mapped = wait_for_event_line(
+        &events_path,
+        &|event: &EventLine| event.event == "map",
+        Instant::now() + MAP_WAIT,
+    );
+    results.push(result(
+        "demo-wayland-map",
+        if mapped.is_some() {
+            Status::Pass
+        } else {
+            Status::Fail
+        },
+        Outcome::Measured,
+        if mapped.is_some() {
+            format!("the demo window mapped on the compositor socket {socket:?}")
+        } else {
+            "the demo window did not map on the compositor".to_string()
+        },
+        started.elapsed().as_millis() as u64,
+    ));
+    let mut code = None;
+    let exit_deadline = Instant::now() + CLOSE_WAIT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                code = status.code();
+                break;
+            }
+            Ok(None) => {
+                if Instant::now() >= exit_deadline {
+                    kill_child(&mut child);
+                    code = child.wait().ok().and_then(|status| status.code());
+                    break;
+                }
+                thread::sleep(POLL_INTERVAL);
+            }
+            Err(_) => break,
+        }
+    }
+    let events = read_events(&events_path);
+    let exited = code == Some(0)
+        && events
+            .iter()
+            .any(|event| event.event == "exit" && event.code == Some(0));
+    results.push(result(
+        SCENARIO_ID_WAYLAND,
+        if exited { Status::Pass } else { Status::Fail },
+        Outcome::Measured,
+        if exited {
+            "the demo client exited cleanly on the Wayland compositor".to_string()
+        } else {
+            format!("the demo client did not exit cleanly (code {code:?})")
+        },
+        started.elapsed().as_millis() as u64,
+    ));
+    notes.push(format!(
+        "the demo-wayland scenario ran against the compositor socket {socket:?}"
+    ));
+    Ok(())
 }
 
 fn wayland_socket_path() -> Option<PathBuf> {

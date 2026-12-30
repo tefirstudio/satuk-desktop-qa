@@ -2,6 +2,7 @@ use crate::catalog::Catalog;
 
 pub mod colors;
 pub mod compare;
+pub mod compositor;
 pub mod events;
 pub mod inject;
 pub mod keys;
