@@ -1,0 +1,678 @@
+{
+  "version": 1,
+  "header": {
+    "display_width": 1366,
+    "display_height": 768,
+    "keyboard_layout": "us",
+    "recorded_at": "2026-12-30T15:51:00Z",
+    "revision": "05aa6d9d0d50bfa4e313434dbd8e15182c25f9e1"
+  },
+  "events": [
+    {
+      "kind": "inject.press",
+      "keysym": "u",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "u"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "u",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "u"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "plus",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "plus"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "plus",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "plus"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "exclam",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "exclam"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "exclam",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "exclam"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "I",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "I"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "I",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "I"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "i",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "i"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "i",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "i"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "H",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "H"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "H",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "H"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "e",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "e"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "e",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "e"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "l",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "l"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "l",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "l"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "l",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "l"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "l",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "l"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "o",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "o"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "o",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "o"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "comma",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "comma"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "comma",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "comma"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "space",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "space"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "space",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "space"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "S",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "S"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "S",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "S"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "a",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "a"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "a",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "a"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "t",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "t"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "t",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "t"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "u",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "u"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "u",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "u"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "k",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "k"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "k",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "k"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "exclam",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "exclam"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "exclam",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "exclam"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "space",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "space"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "space",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "space"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "1",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "1"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "1",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "1"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "2",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "2"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "2",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "2"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "3",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "3"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "3",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "3"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "A",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "A"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "A",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "A"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "S",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "S"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "S",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "S"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Control_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Control_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "s",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "s"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "s",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "s"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Control_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Control_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Control_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Control_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "T",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "T"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "T",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "T"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Shift_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Shift_L"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "Control_L",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "Control_L"
+    }
+  ]
+}

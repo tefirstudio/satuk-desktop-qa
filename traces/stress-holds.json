@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "header": {
+    "display_width": 1366,
+    "display_height": 768,
+    "keyboard_layout": "us",
+    "recorded_at": "2026-12-30T15:51:00Z",
+    "revision": "05aa6d9d0d50bfa4e313434dbd8e15182c25f9e1"
+  },
+  "events": [
+    {
+      "kind": "inject.press",
+      "keysym": "f",
+      "at_us": 0
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "f"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "f",
+      "at_us": 4000
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "f"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "g",
+      "at_us": 4000
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "g"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "g",
+      "at_us": 20000
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "g"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "h",
+      "at_us": 20000
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "h"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "h",
+      "at_us": 55000
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "h"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "j",
+      "at_us": 55000
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "j"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "k",
+      "at_us": 57000
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "k"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "l",
+      "at_us": 59000
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "l"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "l",
+      "at_us": 61000
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "l"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "k",
+      "at_us": 61000
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "k"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "j",
+      "at_us": 61000
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "j"
+    },
+    {
+      "kind": "inject.press",
+      "keysym": "m",
+      "at_us": 61000
+    },
+    {
+      "kind": "expect.client.press",
+      "keysym": "m"
+    },
+    {
+      "kind": "inject.release",
+      "keysym": "m",
+      "at_us": 361000
+    },
+    {
+      "kind": "expect.client.release",
+      "keysym": "m"
+    },
+    {
+      "kind": "expect.nothing",
+      "for_us": 120000
+    },
+    {
+      "kind": "resize",
+      "width": 640,
+      "height": 400
+    }
+  ]
+}
