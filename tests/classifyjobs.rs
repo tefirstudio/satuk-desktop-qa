@@ -117,9 +117,25 @@ fn xwayland_client_is_rejected_as_native_x11() {
         .spawn()
         .expect("spawn client");
     let result = classify_pid(child.id() as i32);
+    let again = satukqa::classify::find_x_server(380);
+    let comm = fs::read_to_string(format!("/proc/{}/comm", fake_server.id())).unwrap_or_default();
+    let cmdline = fs::read_to_string(format!("/proc/{}/cmdline", fake_server.id()))
+        .unwrap_or_default()
+        .replace('\0', " ");
+    let alive = fake_server.try_wait().expect("poll fake server").is_none();
+    let environ = fs::read_to_string(format!("/proc/{}/environ", child.id()))
+        .unwrap_or_default()
+        .replace('\0', " ");
     kill_and_reap(&mut child);
     kill_and_reap(&mut fake_server);
     let _ = fs::remove_dir_all(&dir);
-    assert_eq!(result.kind, SessionKind::Xwayland, "{:?}", result.reasons);
+    assert_eq!(
+        result.kind,
+        SessionKind::Xwayland,
+        "reasons {:?}; second discovery {:?}; fake server {} alive {alive} comm {comm:?} cmdline {cmdline:?}; client environ {environ:?}",
+        result.reasons,
+        again,
+        fake_server.id()
+    );
     assert!(result.reasons[0].contains("Xwayland"));
 }
