@@ -334,17 +334,17 @@ mod tests {
 
     #[test]
     fn local_hostname_is_found_without_logging_it() {
-        let findings = scan_text("login at ADMINsrv failed", Some("adminsrv"));
+        let findings = scan_text("login at BUILDHOST failed", Some("buildhost"));
         assert_eq!(kinds(&findings), vec![FindingKind::LocalHostname]);
         let serialized = serde_json::to_string(&findings).expect("findings serialize");
-        assert!(!serialized.contains("adminsrv"));
-        assert!(!serialized.contains("ADMINsrv"));
+        assert!(!serialized.contains("buildhost"));
+        assert!(!serialized.contains("BUILDHOST"));
     }
 
     #[test]
     fn clean_sample_passes() {
         let sample = "{\"version\":1,\"run\":{\"tier\":\"nested\"},\"environment\":{\"resolution\":\"1280x720\",\"kernel\":\"6.8.0-142-generic\"},\"notes\":[\"sample interval 500 ms\"]}";
-        assert!(scan_text(sample, Some("adminsrv")).is_empty());
+        assert!(scan_text(sample, Some("buildhost")).is_empty());
     }
 
     #[test]
