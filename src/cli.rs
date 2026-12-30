@@ -541,6 +541,7 @@ pub struct ScenarioInvocation {
     pub client_seconds: u64,
     pub interval_ms: u64,
     pub expect_dark: bool,
+    pub compositor: Option<Vec<OsString>>,
 }
 
 pub fn parse_scenario_options(
@@ -560,6 +561,7 @@ pub fn parse_scenario_options(
     let mut client_seconds: u64 = 20;
     let mut interval_ms = frames::DEFAULT_INTERVAL_MS;
     let mut expect_dark = false;
+    let mut compositor: Option<Vec<OsString>> = None;
     let mut index = 1;
     while index < arguments.len() {
         let argument = arguments[index].as_str();
@@ -567,6 +569,16 @@ pub fn parse_scenario_options(
             expect_dark = true;
             index += 1;
             continue;
+        }
+        if argument == "--compositor" {
+            index += 1;
+            let Some(program) = arguments.get(index) else {
+                return Err(catalog.missing_argument("--compositor"));
+            };
+            let mut vector = vec![OsString::from(program.as_str())];
+            vector.extend(arguments[index + 1..].iter().map(OsString::from));
+            compositor = Some(vector);
+            break;
         }
         let value = match argument {
             "--out" | "--resolution" | "--timeout-s" | "--seconds" | "--interval-ms" => {
@@ -622,6 +634,7 @@ pub fn parse_scenario_options(
         client_seconds,
         interval_ms,
         expect_dark,
+        compositor,
     })
 }
 
@@ -641,7 +654,20 @@ fn command_scenario(rest: &[String], catalog: &Catalog) -> i32 {
     };
     let outcome = match invocation.scenario.as_str() {
         "demo-x11" => crate::demo::scenario::run_demo_x11(&options),
-        "demo-wayland" => crate::demo::scenario::run_demo_wayland(&options),
+        "demo-wayland" => match invocation.compositor.as_ref() {
+            Some(vector) => {
+                let Some(spec) = crate::demo::compositor::CompositorSpec::from_arguments(vector)
+                else {
+                    eprintln!(
+                        "{}",
+                        catalog.error_prefix("the --compositor flag needs a command to run")
+                    );
+                    return 2;
+                };
+                crate::demo::scenario::run_demo_wayland_with_compositor(&options, &spec)
+            }
+            None => crate::demo::scenario::run_demo_wayland(&options),
+        },
         "frame-x11" => {
             let frame_options = frames::FrameOptions {
                 out: invocation.out.clone(),
@@ -1026,6 +1052,51 @@ mod tests {
         assert_eq!(invocation.interval_ms, 50);
         assert!(invocation.expect_dark);
         assert_eq!(invocation.resolution, (1366, 768));
+    }
+
+    #[test]
+    fn compositor_vector_captures_every_remaining_argument() {
+        let arguments: Vec<String> = [
+            "demo-wayland",
+            "--out",
+            "/tmp/satuk-qa-wayland",
+            "--compositor",
+            "weston",
+            "--socket=x",
+            "extra",
+        ]
+        .iter()
+        .map(|value| value.to_string())
+        .collect();
+        let invocation = parse_scenario_options(&arguments, &plain_catalog()).expect("parse");
+        let vector = invocation.compositor.expect("compositor vector");
+        assert_eq!(
+            vector,
+            vec![
+                OsString::from("weston"),
+                OsString::from("--socket=x"),
+                OsString::from("extra")
+            ]
+        );
+    }
+
+    #[test]
+    fn compositor_without_a_program_is_rejected() {
+        let arguments: Vec<String> = ["demo-wayland", "--out", "/tmp/x", "--compositor"]
+            .iter()
+            .map(|value| value.to_string())
+            .collect();
+        assert!(parse_scenario_options(&arguments, &plain_catalog()).is_err());
+    }
+
+    #[test]
+    fn demo_wayland_without_the_flag_keeps_no_compositor() {
+        let arguments: Vec<String> = ["demo-wayland", "--out", "/tmp/x"]
+            .iter()
+            .map(|value| value.to_string())
+            .collect();
+        let invocation = parse_scenario_options(&arguments, &plain_catalog()).expect("parse");
+        assert!(invocation.compositor.is_none());
     }
 
     #[test]
