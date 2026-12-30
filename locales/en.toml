@@ -1,6 +1,6 @@
 [usage]
 demo = "Usage: satuk-demo <x11|wayland> [--title <text>] [--size <WxH>] [--dialog] [--parent <pid>] [--bright] [--color <name>] [--seconds <n>] [--log <path>]"
-scenario = "Usage: satuk-qa scenario <demo-x11|demo-wayland|frame-x11> --out <dir> [--resolution <WxH>] [--timeout-s <n>] [--seconds <n>] [--interval-ms <n>] [--expect-dark] [--compositor <command...>]"
+scenario = "Usage: satuk-qa scenario <demo-x11|demo-wayland|frame-x11|record-x11|replay-x11> --out <dir> [--trace <file>] [--resolution <WxH>] [--timeout-s <n>] [--seconds <n>] [--interval-ms <n>] [--expect-dark] [--compositor <command...>]"
 
 [scenario]
 unknown = "Unknown scenario: {id}"

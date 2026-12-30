@@ -542,6 +542,7 @@ pub struct ScenarioInvocation {
     pub interval_ms: u64,
     pub expect_dark: bool,
     pub compositor: Option<Vec<OsString>>,
+    pub trace: Option<PathBuf>,
 }
 
 pub fn parse_scenario_options(
@@ -551,7 +552,10 @@ pub fn parse_scenario_options(
     let Some(scenario) = arguments.first() else {
         return Err(catalog.message("usage.scenario", &[]));
     };
-    let valid_scenario = matches!(scenario.as_str(), "demo-x11" | "demo-wayland" | "frame-x11");
+    let valid_scenario = matches!(
+        scenario.as_str(),
+        "demo-x11" | "demo-wayland" | "frame-x11" | "record-x11" | "replay-x11"
+    );
     if !valid_scenario {
         return Err(catalog.message("scenario.unknown", &[("id", scenario)]));
     }
@@ -562,6 +566,7 @@ pub fn parse_scenario_options(
     let mut interval_ms = frames::DEFAULT_INTERVAL_MS;
     let mut expect_dark = false;
     let mut compositor: Option<Vec<OsString>> = None;
+    let mut trace: Option<PathBuf> = None;
     let mut index = 1;
     while index < arguments.len() {
         let argument = arguments[index].as_str();
@@ -581,7 +586,8 @@ pub fn parse_scenario_options(
             break;
         }
         let value = match argument {
-            "--out" | "--resolution" | "--timeout-s" | "--seconds" | "--interval-ms" => {
+            "--out" | "--resolution" | "--timeout-s" | "--seconds" | "--interval-ms"
+            | "--trace" => {
                 index += 1;
                 let Some(value) = arguments.get(index) else {
                     return Err(catalog.missing_argument(argument));
@@ -619,6 +625,7 @@ pub fn parse_scenario_options(
                     return Err(format!("invalid interval: {value}"));
                 }
             }
+            "--trace" => trace = Some(PathBuf::from(value)),
             _ => unreachable!("flags are matched above"),
         }
         index += 1;
@@ -635,6 +642,7 @@ pub fn parse_scenario_options(
         interval_ms,
         expect_dark,
         compositor,
+        trace,
     })
 }
 
@@ -654,6 +662,24 @@ fn command_scenario(rest: &[String], catalog: &Catalog) -> i32 {
     };
     let outcome = match invocation.scenario.as_str() {
         "demo-x11" => crate::demo::scenario::run_demo_x11(&options),
+        "record-x11" => crate::demo::replay::run_record_x11(&options),
+        "replay-x11" => {
+            let Some(trace) = invocation.trace.clone() else {
+                eprintln!(
+                    "{}",
+                    catalog.error_prefix("the replay-x11 scenario needs --trace <file>")
+                );
+                return 2;
+            };
+            let replay_options = crate::demo::replay::ReplayOptions {
+                out: invocation.out.clone(),
+                resolution: invocation.resolution,
+                timeout: Duration::from_secs(invocation.timeout_s),
+                client_seconds: invocation.client_seconds,
+                trace,
+            };
+            crate::demo::replay::run_replay_x11(&replay_options)
+        }
         "demo-wayland" => match invocation.compositor.as_ref() {
             Some(vector) => {
                 let Some(spec) = crate::demo::compositor::CompositorSpec::from_arguments(vector)

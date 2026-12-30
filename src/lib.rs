@@ -10,3 +10,4 @@ pub mod hash;
 pub mod measure;
 pub mod nested;
 pub mod redact;
+pub mod traces;
